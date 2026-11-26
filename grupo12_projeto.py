@@ -14,6 +14,9 @@ K = 42
 PERCENTUAL_DESCONTO = K % 10 + 5
 LIMITE_DESCONTO = 3000  # R$ 30,00 em centavos
 
+# Cédulas e moedas disponíveis no caixa, em centavos (não há moeda de R$ 0,25)
+CEDULAS_E_MOEDAS = [5000, 2000, 1000, 500, 200, 100, 50, 10, 5]
+
 cardapio = {
     1: {"nome": "Coxinha", "preco": 8.50},
     2: {"nome": "Pão de queijo", "preco": 4.00},
@@ -57,6 +60,22 @@ def ler_inteiro(mensagem, minimo, maximo):
         return numero
 
 
+# Autor: João Gabriel de Oliveira
+def ler_valor(mensagem):
+    """Pede um valor em reais (aceita 10,50 ou 10.50) e devolve em centavos inteiros."""
+    while True:
+        texto = input(mensagem).strip().replace(",", ".")
+        try:
+            valor = float(texto)
+        except ValueError:
+            print("  Valor inválido. Exemplo de valor correto: 20,00")
+            continue
+        if valor < 0:
+            print("  O valor não pode ser negativo.")
+            continue
+        return round(valor * 100)
+
+
 # Autor: Carlos Augusto
 def preco_em_centavos(codigo):
     """Devolve o preço do item em centavos inteiros (8.50 -> 850)."""
@@ -74,6 +93,125 @@ def exibir_cardapio():
         preco = formatar_reais(preco_em_centavos(codigo))
         print(f" {codigo:>2}  {nome:<28}{preco:>12}")
     print("=" * 46)
+
+
+# Autor: João Gabriel de Oliveira
+def registrar_itens():
+    """Pede códigos e quantidades até o usuário digitar 0 e devolve o pedido como dicionário."""
+    itens = {}
+    print("\nDigite o código do item (0 para finalizar o pedido).")
+    while True:
+        codigo = ler_inteiro("Código: ", 0, 999)
+        if codigo == 0:
+            break
+        if codigo not in cardapio:
+            print("  Item inexistente. Confira o cardápio.")
+            continue
+        quantidade = ler_inteiro("Quantidade: ", 1, 99)
+        if codigo in itens:
+            itens[codigo] = itens[codigo] + quantidade
+        else:
+            itens[codigo] = quantidade
+        print(f"  + {quantidade}x {cardapio[codigo]['nome']}")
+    return itens
+
+
+# Autor: Victor Rafael
+def calcular_total(itens):
+    """Calcula o total do pedido em centavos com um laço (sum() é proibido)."""
+    total = 0
+    for codigo in itens:
+        total = total + preco_em_centavos(codigo) * itens[codigo]
+    return total
+
+
+# Autor: Guilherme Lacerda
+def calcular_desconto(total):
+    """Devolve o desconto em centavos; só vale para pedidos ACIMA de R$ 30,00."""
+    if total > LIMITE_DESCONTO:
+        return round(total * PERCENTUAL_DESCONTO / 100)
+    return 0
+
+
+# Autor: João Gabriel de Oliveira
+def exibir_comanda(itens, total, desconto):
+    """Mostra cada item do pedido com subtotal, o desconto e o valor final."""
+    print("\n" + "-" * 46)
+    print("                   COMANDA")
+    print("-" * 46)
+    for codigo in itens:
+        quantidade = itens[codigo]
+        subtotal = preco_em_centavos(codigo) * quantidade
+        nome = cardapio[codigo]["nome"]
+        print(f" {quantidade:>2}x {nome:<27}{formatar_reais(subtotal):>12}")
+    print("-" * 46)
+    print(f" {'Total:':<31}{formatar_reais(total):>12}")
+    if desconto > 0:
+        rotulo = f"Desconto ({PERCENTUAL_DESCONTO}%):"
+        print(f" {rotulo:<31}{'-' + formatar_reais(desconto):>12}")
+    print(f" {'A PAGAR:':<31}{formatar_reais(total - desconto):>12}")
+    print("-" * 46)
+
+
+# Autor: Guilherme Lacerda
+def receber_pagamento(valor_final):
+    """Pede o valor pago até ser suficiente e devolve o troco em centavos."""
+    while True:
+        pago = ler_valor("Valor pago pelo cliente: R$ ")
+        if pago < valor_final:
+            faltam = valor_final - pago
+            print(f"  Valor insuficiente. Faltam {formatar_reais(faltam)}.")
+            continue
+        return pago - valor_final
+
+
+# Autor: Carlos Augusto
+def calcular_troco(troco):
+    """Divide o troco (em centavos) nas cédulas e moedas, da maior para a menor.
+    Devolve um dicionário (valor -> quantidade) e a sobra menor que 5 centavos."""
+    partes = {}
+    for valor in CEDULAS_E_MOEDAS:
+        quantidade = troco // valor
+        if quantidade > 0:
+            partes[valor] = quantidade
+            troco = troco % valor
+    return partes, troco
+
+
+# Autor: Guilherme Lacerda
+def exibir_troco(partes, sobra):
+    """Mostra quantas cédulas e moedas de cada valor devem ser entregues."""
+    if len(partes) == 0 and sobra == 0:
+        print("Sem troco.")
+        return
+    print("Troco em cédulas e moedas:")
+    for valor in partes:
+        if valor >= 200:
+            tipo = "cédula(s)"
+        else:
+            tipo = "moeda(s)"
+        print(f"  {partes[valor]} {tipo} de {formatar_reais(valor)}")
+    if sobra > 0:
+        print(f"  Atenção: {formatar_reais(sobra)} não podem ser devolvidos (não há moeda).")
+
+
+# Autor: João Gabriel de Oliveira
+def novo_pedido():
+    """Registra um pedido completo: itens, comanda, desconto, pagamento e troco."""
+    exibir_cardapio()
+    itens = registrar_itens()
+    if len(itens) == 0:
+        print("Pedido cancelado: nenhum item foi adicionado.")
+        return
+    total = calcular_total(itens)
+    desconto = calcular_desconto(total)
+    valor_final = total - desconto
+    exibir_comanda(itens, total, desconto)
+    troco = receber_pagamento(valor_final)
+    print(f"\nTroco total: {formatar_reais(troco)}")
+    partes, sobra = calcular_troco(troco)
+    exibir_troco(partes, sobra)
+    print("Pedido registrado com sucesso!")
 
 
 # Autor: Victor Rafael
@@ -96,7 +234,7 @@ def main():
         if opcao == 1:
             exibir_cardapio()
         elif opcao == 2:
-            print("Opção em desenvolvimento (v2).")
+            novo_pedido()
         elif opcao == 3:
             print("Opção em desenvolvimento (v3).")
         else:
