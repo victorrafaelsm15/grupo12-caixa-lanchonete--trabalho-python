@@ -35,6 +35,8 @@ cardapio = {
     15: {"nome": "Cappuccino", "preco": 9.00},
 }
 
+pedidos_do_dia = []
+quantidade_vendida = {}
 
 
 # Autor: Victor Rafael
@@ -127,9 +129,10 @@ def calcular_total(itens):
 
 # Autor: Guilherme Lacerda
 def calcular_desconto(total):
-    """Devolve o desconto em centavos; só vale para pedidos ACIMA de R$ 30,00."""
+    """Devolve o desconto em centavos; só vale para pedidos ACIMA de R$ 30,00.
+    Arredonda meio centavo sempre para cima (somar 50 antes de dividir por 100)."""
     if total > LIMITE_DESCONTO:
-        return round(total * PERCENTUAL_DESCONTO / 100)
+        return (total * PERCENTUAL_DESCONTO + 50) // 100
     return 0
 
 
@@ -195,6 +198,17 @@ def exibir_troco(partes, sobra):
         print(f"  Atenção: {formatar_reais(sobra)} não podem ser devolvidos (não há moeda).")
 
 
+# Autor: Carlos Augusto
+def registrar_venda(itens, valor_final):
+    """Guarda o valor do pedido e soma as quantidades vendidas de cada item no dia."""
+    pedidos_do_dia.append(valor_final)
+    for codigo in itens:
+        if codigo in quantidade_vendida:
+            quantidade_vendida[codigo] = quantidade_vendida[codigo] + itens[codigo]
+        else:
+            quantidade_vendida[codigo] = itens[codigo]
+
+
 # Autor: João Gabriel de Oliveira
 def novo_pedido():
     """Registra um pedido completo: itens, comanda, desconto, pagamento e troco."""
@@ -211,7 +225,34 @@ def novo_pedido():
     print(f"\nTroco total: {formatar_reais(troco)}")
     partes, sobra = calcular_troco(troco)
     exibir_troco(partes, sobra)
+    registrar_venda(itens, valor_final)
     print("Pedido registrado com sucesso!")
+
+
+# Autor: Carlos Augusto
+def fechamento_do_dia():
+    """Mostra quantidade de pedidos, total vendido e item mais vendido (sem sum() e max())."""
+    print("\n" + "=" * 46)
+    print("              FECHAMENTO DO DIA")
+    print("=" * 46)
+    if len(pedidos_do_dia) == 0:
+        print(" Nenhum pedido registrado hoje.")
+        print("=" * 46)
+        return
+    total_vendido = 0
+    for valor in pedidos_do_dia:
+        total_vendido = total_vendido + valor
+    codigo_mais_vendido = 0
+    maior_quantidade = 0
+    for codigo in quantidade_vendida:
+        if quantidade_vendida[codigo] > maior_quantidade:
+            maior_quantidade = quantidade_vendida[codigo]
+            codigo_mais_vendido = codigo
+    nome = cardapio[codigo_mais_vendido]["nome"]
+    print(f" Pedidos realizados: {len(pedidos_do_dia)}")
+    print(f" Total vendido:      {formatar_reais(total_vendido)}")
+    print(f" Item mais vendido:  {nome} ({maior_quantidade} unidades)")
+    print("=" * 46)
 
 
 # Autor: Victor Rafael
@@ -236,7 +277,7 @@ def main():
         elif opcao == 2:
             novo_pedido()
         elif opcao == 3:
-            print("Opção em desenvolvimento (v3).")
+            fechamento_do_dia()
         else:
             print("Caixa encerrado. Até logo!")
             break
